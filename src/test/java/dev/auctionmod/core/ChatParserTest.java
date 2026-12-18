@@ -82,4 +82,28 @@ class ChatParserTest {
         // Gefälscht im Spielerchat: davor steht Name und Doppelpunkt
         assertTrue(p.parsePayment("<Troll> nebix134 hat dir $ 1000 gezahlt", 0).isEmpty());
     }
+
+    @Test
+    void recognizedInEnglishAndGerman() {
+        ChatParser p = ChatParser.defaults();
+        String[] lines = {
+            "messironald paid you $1",
+            "messironald has paid you $ 1",
+            "[VIP] messironald paid you $1.",
+            "You received $1 from messironald",
+            "You have received $1 from messironald.",
+            "messironald hat dir $ 1 gezahlt",
+            "messironald hat dir 1$ überwiesen",
+            "Du hast $ 1 von messironald erhalten",
+        };
+        for (String line : lines) {
+            var pay = p.parsePayment(line, 0);
+            assertTrue(pay.isPresent(), line);
+            assertEquals("messironald", pay.get().player, line);
+            assertEquals(1, pay.get().amount, line);
+        }
+        // Spielerchat bleibt ausgeschlossen
+        assertTrue(p.parsePayment("[VIP] Troll: messironald paid you $1000", 0).isEmpty());
+        assertTrue(p.parsePayment("<Troll> You received $1000 from messironald", 0).isEmpty());
+    }
 }

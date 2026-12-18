@@ -22,6 +22,20 @@ public final class ChatParser {
     public static final String ESSENTIALS_PAYMENT = "^\\$(?<amount>[0-9][0-9.,]*[KkMmBbTt]?) has been received from (?<player>\\.?[A-Za-z0-9_]{1,16})\\.?$";
     /** Deutsche Server (z. B. Hugo SMP): "nebix134 hat dir $ 1 gezahlt", auch "$1", "1$" und "1.000". */
     public static final String GERMAN_PAYMENT = "^(?<player>\\.?[A-Za-z0-9_]{1,16}) hat dir \\$? ?(?<amount>[0-9][0-9.,]*[KkMmBbTt]?) ?\\$? gezahlt[.!]?$";
+    // Bausteine: optionaler Rang in Klammern vor dem Namen, Betrag mit oder ohne Leerzeichen/Dollar davor oder dahinter.
+    private static final String RANK = "(?:[\\[(][^\\])]{1,16}[\\])] )?";
+    private static final String NAME = "(?<player>\\.?[A-Za-z0-9_]{1,16})";
+    private static final String AMOUNT = "\\$? ?(?<amount>[0-9](?:[0-9.,]*[0-9])?[KkMmBbTt]?) ?\\$?";
+
+    /** Englisch, unabhängig von der Spielsprache: "Name paid you $5M", "Name has paid you $5M", "Name sent you $5M". */
+    public static final String ENGLISH_ANY = "^" + RANK + NAME + " (?:has )?(?:paid|sent|given|gave) you " + AMOUNT + "[.!]?$";
+    /** Englisch: "You received $5M from Name", "You have received $5M from Name". */
+    public static final String ENGLISH_RECEIVED = "^(?:You (?:have )?received|Received) " + AMOUNT + " from " + RANK + NAME + "[.!]?$";
+    /** Deutsch: "Name hat dir $5M gezahlt/bezahlt/überwiesen/gesendet/geschickt/gegeben". */
+    public static final String GERMAN_ANY = "^" + RANK + NAME + " hat dir " + AMOUNT + " (?:gezahlt|bezahlt|überwiesen|gesendet|geschickt|gegeben)[.!]?$";
+    /** Deutsch: "Du hast $5M von Name erhalten/bekommen". */
+    public static final String GERMAN_RECEIVED = "^Du hast " + AMOUNT + " von " + RANK + NAME + " (?:erhalten|bekommen)[.!]?$";
+
     /** Donut SMP Auktionshaus: "You bought 1 Gilded Blackstone for $8.1M". */
     public static final String DONUT_PURCHASE = "^You bought (?<count>[0-9]+) (?<item>.+?) for \\$(?<amount>[0-9][0-9.,]*[KkMmBbTt]?)\\.?$";
 
@@ -45,7 +59,7 @@ public final class ChatParser {
     }
 
     public static List<String> defaultPaymentPatterns() {
-        return List.of(DONUT_PAYMENT, ESSENTIALS_PAYMENT, GERMAN_PAYMENT);
+        return List.of(DONUT_PAYMENT, ESSENTIALS_PAYMENT, GERMAN_PAYMENT, ENGLISH_ANY, ENGLISH_RECEIVED, GERMAN_ANY, GERMAN_RECEIVED);
     }
 
     public static List<String> defaultPurchasePatterns() {
