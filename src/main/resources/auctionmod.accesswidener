@@ -1,1 +1,3 @@
 accessWidener v2 named
+# Glow-Umriss für die lokal erzeugten Display-Entities (Flag 6 = leuchtend)
+accessible method net/minecraft/world/entity/Entity setSharedFlag (IZ)V
