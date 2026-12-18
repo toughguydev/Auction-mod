@@ -27,7 +27,7 @@ public final class Stages {
         for (int step = 1; step < 12 && occupied(pos, a, others); step++) {
             // abwechselnd rechts und links ausweichen: +1, -1, +2, -2, ...
             int n = (step + 1) / 2;
-            pos = base.add(right.scale((step % 2 == 1 ? n : -n) * 3.1));
+            pos = base.add(right.scale((step % 2 == 1 ? n : -n) * 3.8));
         }
         a.x = pos.x;
         a.y = pos.y;
@@ -39,7 +39,7 @@ public final class Stages {
 
     private static boolean occupied(Vec3 pos, Auction self, Iterable<Auction> others) {
         for (Auction o : others) {
-            if (o != self && !o.state.equals(Auction.State.CANCELLED) && new Vec3(o.x, o.y, o.z).distanceTo(pos) < 2.9) {
+            if (o != self && !o.state.equals(Auction.State.CANCELLED) && new Vec3(o.x, o.y, o.z).distanceTo(pos) < 3.6) {
                 return true;
             }
         }

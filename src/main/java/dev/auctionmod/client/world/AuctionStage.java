@@ -38,11 +38,11 @@ public final class AuctionStage {
     private static int nextId = -1_000_000;
 
     // Maße der Tafel in Blöcken
-    private static final float WIDTH = 1.9f;
+    private static final float WIDTH = 2.25f;
     private static final float HEIGHT = 1.82f;
     private static final float TOP = 0.95f;
-    private static final float PANEL_OFFSET = 0.35f;
-    private static final float ITEM_OFFSET = 1.3f;
+    private static final float PANEL_OFFSET = 0.45f;
+    private static final float ITEM_OFFSET = 1.35f;
 
     private final Auction auction;
     private final ClientLevel level;
@@ -70,6 +70,7 @@ public final class AuctionStage {
     private Component flash;
     private int despawn = -1;
     private boolean introDone;
+    private boolean flatItem;
 
     public AuctionStage(Auction auction, ClientLevel level) {
         this.auction = auction;
@@ -90,8 +91,14 @@ public final class AuctionStage {
 
         item = new Display.ItemDisplay(EntityType.ITEM_DISPLAY, level);
         setup(item);
+        ItemStack st = stack();
+        // Blöcke drehen sich, flache Items (Barren, Schwerter) schauen zur Kamera, sonst wären sie zeitweise nur ein Strich
+        flatItem = !(st.getItem() instanceof net.minecraft.world.item.BlockItem);
+        if (flatItem) {
+            item.setBillboardConstraints(Display.BillboardConstraints.VERTICAL);
+        }
         item.setItemTransform(ItemDisplayContext.FIXED);
-        item.setItemStack(stack());
+        item.setItemStack(st);
         item.setSharedFlag(6, true);
 
         pedestal = new Display.BlockDisplay(EntityType.BLOCK_DISPLAY, level);
@@ -327,7 +334,9 @@ public final class AuctionStage {
         spin = (spin + speed + pulse * 10f) % 360f;
         float bob = (float) Math.sin(age * 0.09) * 0.06f;
         float s = 0.95f * k * (1 + 0.30f * easeOut(pulse));
-        Quaternionf rot = new Quaternionf().rotationY((float) Math.toRadians(spin));
+        Quaternionf rot = flatItem
+            ? new Quaternionf().rotationY((float) Math.toRadians(Math.sin(age * 0.05) * 18 + pulse * 25))
+            : new Quaternionf().rotationY((float) Math.toRadians(spin));
         transform(item, new Vector3f(0, bob, 0), rot, new Vector3f(s, s, s));
 
         float ps = 0.62f * k;
@@ -432,7 +441,7 @@ public final class AuctionStage {
             if (auction.state == Auction.State.ENDED && auction.winner != null) {
                 return Theme.text("♛ Gekauft von ", Theme.MUTED).append(Theme.bold(auction.winner, Theme.MINT));
             }
-            return Theme.text("Zahle den Preis und es gehört dir", Theme.MUTED);
+            return Theme.text("Wer zuerst zahlt, gewinnt", Theme.MUTED);
         }
         var lead = auction.leader();
         if (auction.state == Auction.State.ENDED) {
@@ -447,15 +456,16 @@ public final class AuctionStage {
     }
 
     private Component infoLine(long now, boolean last) {
-        String me = Minecraft.getInstance().getUser().getName();
         MutableComponent c = Component.empty();
         if (auction.isRunning()) {
             c.append(Theme.text("⌚ ", last ? Theme.RED : Theme.MUTED))
                 .append(Theme.bold(Theme.time(auction.remaining(now)), last ? Theme.RED : Theme.TEXT));
             if (auction.mode == Auction.Mode.BID && auction.minBid > 0) {
-                c.append(Theme.text("   MIN ", Theme.MUTED)).append(Theme.bold(Money.dollars(auction.minBid), Theme.TEXT));
+                c.append(Theme.text("    MIN ", Theme.MUTED)).append(Theme.bold(Money.dollars(auction.minBid), Theme.TEXT));
             }
-            c.append(Theme.text("   /pay " + me, Theme.MUTED));
+            if (auction.mode == Auction.Mode.BID && auction.bigExtensions + auction.smallExtensions > 0) {
+                c.append(Theme.text("    ⚡" + (auction.bigExtensions + auction.smallExtensions), Theme.VIOLET));
+            }
         } else if (auction.itemValue > 0) {
             long p = auction.profit();
             c.append(Theme.text("Erlös ", Theme.MUTED)).append(Theme.bold(Money.dollars(auction.totalReceived()), Theme.TEXT))
@@ -489,17 +499,29 @@ public final class AuctionStage {
 
     private Component footerLine() {
         MutableComponent c = Component.empty();
-        int bidders = auction.bidderCount();
-        if (auction.mode == Auction.Mode.BID) {
-            c.append(Theme.text(bidders + (bidders == 1 ? " Bieter" : " Bieter"), Theme.MUTED));
+        String me = Minecraft.getInstance().getUser().getName();
+        if (!auction.isRunning()) {
+            int bidders = auction.bidderCount();
+            c.append(Theme.text(bidders + " Bieter", Theme.MUTED));
             long don = auction.donations();
             if (don > 0) {
-                c.append(Theme.text("  ·  ♥ Spenden ", Theme.MUTED)).append(Theme.text(Money.dollars(don), Theme.VIOLET));
+                c.append(Theme.text("  ·  ♥ ", Theme.MUTED)).append(Theme.text(Money.dollars(don), Theme.VIOLET));
             }
-            c.append(Theme.text("  ·  Kein Geld zurück", Theme.FAINT));
+            c.append(Theme.text("  ·  Danke fürs Mitbieten!", Theme.MUTED));
+            return c;
+        }
+        if (auction.mode == Auction.Mode.BID) {
+            int bidders = auction.bidderCount();
+            c.append(Theme.text(bidders + " Bieter", Theme.MUTED));
+            long don = auction.donations();
+            if (don > 0) {
+                c.append(Theme.text("  ·  ♥ ", Theme.MUTED)).append(Theme.text(Money.dollars(don), Theme.VIOLET));
+            }
+            c.append(Theme.text("  ·  ", Theme.FAINT)).append(Theme.text("/pay " + me + " <Gebot>", Theme.TEXT));
         } else {
-            c.append(Theme.text("Teilzahlungen zählen zusammen", Theme.MUTED));
+            c.append(Theme.text("/pay " + me + " " + Money.format(auction.buyNowPrice), Theme.TEXT));
         }
         return c;
     }
+
 }

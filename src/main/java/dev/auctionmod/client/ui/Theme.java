@@ -103,43 +103,11 @@ public final class Theme {
 
     /** "1:05", "0:09", "1:02:30", oder "∞" ohne Zeitlimit. */
     public static String time(long ms) {
-        if (ms == Long.MAX_VALUE) {
-            return "∞";
-        }
-        long s = (ms + 999) / 1000;
-        long h = s / 3600;
-        long m = s / 60 % 60;
-        long sec = s % 60;
-        return h > 0 ? String.format("%d:%02d:%02d", h, m, sec) : String.format("%d:%02d", m, sec);
+        return dev.auctionmod.core.Durations.format(ms);
     }
 
     /** Liest Dauer-Eingaben: "90", "90s", "5m", "1h", "1m30s". 0 bei ungültiger Eingabe. */
     public static long parseDuration(String raw) {
-        if (raw == null) {
-            return 0;
-        }
-        String s = raw.trim().toLowerCase(java.util.Locale.ROOT).replace(" ", "");
-        if (s.isEmpty()) {
-            return 0;
-        }
-        if (s.matches("[0-9]+")) {
-            return Long.parseLong(s) * 1000L;
-        }
-        java.util.regex.Matcher m = java.util.regex.Pattern.compile("([0-9]+)([hms])").matcher(s);
-        long total = 0;
-        int consumed = 0;
-        while (m.find()) {
-            if (m.start() != consumed) {
-                return 0;
-            }
-            long v = Long.parseLong(m.group(1));
-            total += switch (m.group(2)) {
-                case "h" -> v * 3_600_000L;
-                case "m" -> v * 60_000L;
-                default -> v * 1_000L;
-            };
-            consumed = m.end();
-        }
-        return consumed == s.length() ? total : 0;
+        return dev.auctionmod.core.Durations.parse(raw);
     }
 }

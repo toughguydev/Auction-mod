@@ -94,6 +94,7 @@ public final class AuctionModClient implements ClientModInitializer {
 
         if (FabricLoader.getInstance().isDevelopmentEnvironment()) {
             registerDevCommands();
+            DevAutopilot.install();
         }
         LOG.info("Auction Mod geladen: {} Auktionen, {} Zahlungsmuster", controller.manager().auctions.size(), config.paymentPatterns.size());
     }

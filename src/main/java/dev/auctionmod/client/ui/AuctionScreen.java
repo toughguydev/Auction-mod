@@ -105,6 +105,19 @@ public final class AuctionScreen extends Screen {
         super(Component.literal("Auction Mod"));
     }
 
+    /** Öffnet das Menü direkt auf einem Bereich (AUCTIONS, NEW, DISGUISE, SETTINGS). */
+    public static void openOn(String tabName) {
+        tab = Tab.valueOf(tabName);
+        net.minecraft.client.Minecraft.getInstance().setScreen(new AuctionScreen());
+    }
+
+    /** Vorbelegung für "Neue Auktion", z. B. aus dem Testablauf. */
+    public static void prefill(String itemId, String minBid, String duration) {
+        newItemId = itemId;
+        newMinBid = minBid;
+        newDuration = duration;
+    }
+
     private static AuctionController ctl() {
         return AuctionModClient.controller();
     }
@@ -321,13 +334,13 @@ public final class AuctionScreen extends Screen {
         int fw = formW();
         int y0 = cy + 18;
 
-        int segX = cx + fw - 132;
-        addRenderableWidget(new FlatButton(segX, cy - 4, 64, 16, Component.literal("Bieten"), Style.GHOST, Theme.GOLD, () -> {
+        int segX = cx + fw - 120;
+        addRenderableWidget(new FlatButton(segX, cy - 4, 58, 16, Component.literal("Bieten"), Style.GHOST, Theme.GOLD, () -> {
             newMode = Auction.Mode.BID;
             storeNewFields();
             rebuildWidgets();
         })).setStyle(newMode == Auction.Mode.BID ? Style.PRIMARY : Style.GHOST, Theme.GOLD);
-        addRenderableWidget(new FlatButton(segX + 68, cy - 4, 64, 16, Component.literal("Sofortkauf"), Style.GHOST, Theme.CYAN, () -> {
+        addRenderableWidget(new FlatButton(segX + 62, cy - 4, 58, 16, Component.literal("Sofortkauf"), Style.GHOST, Theme.CYAN, () -> {
             newMode = Auction.Mode.BUY_NOW;
             storeNewFields();
             rebuildWidgets();
@@ -534,14 +547,7 @@ public final class AuctionScreen extends Screen {
             g.drawString(font, Theme.text("Nichts gefunden", Theme.FAINT), cx + 6, gy + 22, -1, false);
         }
 
-        // Ausgewählt
         Item sel = selectedItem();
-        int sy = gy + rows * 18 + 6;
-        if (sel != null) {
-            g.drawString(font, Theme.text("Gewählt: ", Theme.MUTED).append(Theme.bold(Disguise.realName(sel).getString(), Theme.TEXT)), cx, sy, -1, false);
-        } else {
-            g.drawString(font, Theme.text("Noch kein Item gewählt", Theme.FAINT), cx, sy, -1, false);
-        }
 
         Widgets.frame(g, font, countBox, "ANZAHL", acc);
         Widgets.frame(g, font, durationBox, "DAUER", acc);
@@ -581,7 +587,7 @@ public final class AuctionScreen extends Screen {
 
         label(g, "VORSCHAU", x, y);
         int py = y + 12;
-        int ph = 150;
+        int ph = 160;
         Widgets.round(g, x, py, x + w, py + ph, Theme.opaque(0x0B0D12));
         Widgets.round(g, x + 6, py + 6, x + w - 6, py + ph - 6, Theme.PANEL);
         g.fill(x + 7, py + 6, x + w - 7, py + 7, Theme.opaque(acc));
@@ -638,8 +644,8 @@ public final class AuctionScreen extends Screen {
         }
 
         String me = minecraft != null ? minecraft.getUser().getName() : "du";
-        g.drawString(font, Theme.text("Zuschauer zahlen mit", Theme.FAINT), x, py + ph + 6, -1, false);
-        g.drawString(font, Theme.bold("/pay " + me + " <Betrag>", Theme.MUTED), x, py + ph + 16, -1, false);
+        small(g, Theme.text("/pay " + me + (newMode == Auction.Mode.BUY_NOW ? " " + amount.substring(1) : " <Gebot>"), Theme.MUTED), mid, by + 46, 0.65f);
+        g.drawString(font, Theme.text("So sieht die Tafel aus.", Theme.FAINT), x, py + ph + 6, -1, false);
     }
 
     /** Zentrierter, skalierter Text. */
@@ -690,7 +696,7 @@ public final class AuctionScreen extends Screen {
         if (a == null) {
             return;
         }
-        int by = cy + 104;
+        int by = cy + 102;
         int bw = (dw - 6) / 2;
         if (a.isRunning()) {
             addRenderableWidget(new FlatButton(dx, by, bw, 18, Component.literal("◎ Fokus"), Style.GHOST, Theme.accent(a), () -> {
@@ -698,11 +704,11 @@ public final class AuctionScreen extends Screen {
                 ctl().markDirty();
             }).dynamicLabel(() -> Theme.text(m.focusedId == a.id ? "◉ Im Fokus" : "◎ Fokus setzen", m.focusedId == a.id ? Theme.accent(a) : Theme.TEXT)));
             addRenderableWidget(new FlatButton(dx + bw + 6, by, bw, 18, Component.literal("⌖ Tafel hierher"), Style.GHOST, Theme.accent(a), () -> ctl().moveHere(a)));
-            addRenderableWidget(new FlatButton(dx, by + 22, bw, 18, Component.literal("✔ Jetzt beenden"), Style.GHOST, Theme.MINT, () -> {
+            addRenderableWidget(new FlatButton(dx, by + 21, bw, 18, Component.literal("✔ Jetzt beenden"), Style.GHOST, Theme.MINT, () -> {
                 ctl().endNow(a);
                 rebuildWidgets();
             }));
-            addRenderableWidget(new FlatButton(dx + bw + 6, by + 22, bw, 18, Component.literal("✖ Abbrechen"), Style.DANGER, Theme.RED, () -> {
+            addRenderableWidget(new FlatButton(dx + bw + 6, by + 21, bw, 18, Component.literal("✖ Abbrechen"), Style.DANGER, Theme.RED, () -> {
                 ctl().cancel(a);
                 rebuildWidgets();
             }));
@@ -869,7 +875,7 @@ public final class AuctionScreen extends Screen {
         }
 
         // Zahlungen
-        int py = cy + 150;
+        int py = cy + 156;
         g.drawString(font, Theme.text("ZAHLUNGEN", Theme.MUTED), dx, py - 10, -1, false);
         paymentList(g, mx, my, a.payments, dx, py, dw, cy + ch - 22 - py);
     }
@@ -1084,7 +1090,7 @@ public final class AuctionScreen extends Screen {
         keep.setResponder(s -> c.keepEndedSeconds = s.isEmpty() ? 0 : Integer.parseInt(s));
 
         // Snipe-Schutz
-        int sy = y + 92;
+        int sy = y + 102;
         int fw = (cw - 4 * 6) / 5;
         String[] values = {
             String.valueOf(c.antiSnipe.windowSeconds), String.valueOf(c.antiSnipe.bigThresholdPercent),
@@ -1140,11 +1146,11 @@ public final class AuctionScreen extends Screen {
                 Widgets.frame(g, font, b, null, Theme.GOLD);
             }
         }
-        label(g, "STANDARD-DAUER", x2, y);
-        label(g, "TAFEL-ABSTAND", x2 + colW / 2 + 3, y);
-        label(g, "TAFEL NACH ENDE (s)", x2, y + 34);
+        label(g, "DAUER", x2, y);
+        label(g, "ABSTAND", x2 + colW / 2 + 3, y);
+        label(g, "TAFEL NACH ENDE s", x2, y + 34);
 
-        int sy = y + 92;
+        int sy = y + 102;
         int fw = (cw - 4 * 6) / 5;
         g.drawString(font, Theme.bold("Snipe-Schutz", Theme.TEXT), cx, sy - 26, -1, false);
         String[] labels = {"FENSTER s", "GROSS AB %", "GROSS +s", "KLEIN +s", "MAX GROSS"};
