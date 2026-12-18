@@ -77,12 +77,30 @@ public final class AuctionController {
             handlePayment(payment.get(), now);
             return;
         }
-        parser.parsePurchase(line).ifPresent(p -> {
+        var purchase = parser.parsePurchase(line);
+        purchase.ifPresent(p -> {
             if (!p.item().isEmpty()) {
                 AuctionModClient.config().lastPurchasePrices.put(p.item().toLowerCase(Locale.ROOT), p.perUnit());
                 AuctionModClient.config().save();
             }
         });
+        if (purchase.isEmpty() && looksLikePayment(line) && now - lastUnknownHint > 5_000) {
+            // Hilft bei neuen Servern: zeigt, welche Zeile nicht erkannt wurde, damit man ein Muster ergänzen kann
+            lastUnknownHint = now;
+            AuctionModClient.LOG.info("Mögliche Zahlung nicht erkannt: {}", ChatParser.clean(line));
+            toast(Theme.text("Sieht nach Zahlung aus, wurde aber nicht erkannt: ", Theme.RED)
+                .append(Theme.text("\"" + ChatParser.clean(line) + "\"", Theme.MUTED)));
+        }
+    }
+
+    private long lastUnknownHint;
+
+    /** Grobe Vorprüfung: enthält die Zeile typische Wörter einer Zahlung und eine Zahl? */
+    static boolean looksLikePayment(String line) {
+        String l = ChatParser.clean(line).toLowerCase(Locale.ROOT);
+        boolean words = l.contains("gezahlt") || l.contains("überwiesen") || l.contains("erhalten") || l.contains("paid you")
+            || l.contains("received") || l.contains("sent you");
+        return words && l.matches(".*[0-9].*");
     }
 
     public void handlePayment(Payment payment, long now) {

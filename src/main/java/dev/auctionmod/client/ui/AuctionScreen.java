@@ -75,6 +75,9 @@ public final class AuctionScreen extends Screen {
     private static int selectedId = Integer.MIN_VALUE;
 
     private static final int UNASSIGNED = -1;
+    /** Versionsnummer, damit man sieht, ob alle dieselbe Mod-Version haben. */
+    private static final String MOD_VERSION = net.fabricmc.loader.api.FabricLoader.getInstance().getModContainer("auctionmod")
+        .map(c -> c.getMetadata().getVersion().getFriendlyString()).orElse("?");
 
     private final List<Hit> hits = new ArrayList<>();
     private int wx, wy, ww, wh, cx, cy, cw, ch;
@@ -259,7 +262,7 @@ public final class AuctionScreen extends Screen {
 
         // Fußzeile der Seitenleiste
         int running = ctl().manager().running().size();
-        g.drawString(font, Theme.text("● ", running > 0 ? Theme.RED : Theme.FAINT).append(Theme.text(running + " live", Theme.MUTED)), wx + 12, wy + wh - 30, -1, false);
+        g.drawString(font, Theme.text("● ", running > 0 ? Theme.RED : Theme.FAINT).append(Theme.text(running + " live", Theme.MUTED)).append(Theme.text("   v" + MOD_VERSION, Theme.FAINT)), wx + 12, wy + wh - 30, -1, false);
         g.drawString(font, Theme.text("K Menü · J Fokus", Theme.FAINT), wx + 12, wy + wh - 18, -1, false);
 
         switch (tab) {
