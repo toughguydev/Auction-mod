@@ -36,7 +36,18 @@ public final class ModConfig {
     public boolean hud = true;
     public boolean hudRight = false;
     /** Abstand der Tafel vor dem Spieler in Blöcken. */
-    public double panelDistance = 3.2;
+    public double panelDistance = 3.6;
+    /** Größe der Tafel (0.6 bis 1.6). */
+    public double panelScale = 1.0;
+    /** Höhe der Tafel relativ zur Augenhöhe in Blöcken, negativ = tiefer. */
+    public double panelHeight = 0.0;
+    /** LEFT, CENTER oder RIGHT: seitlich versetzt, damit das Fadenkreuz frei bleibt. */
+    public String panelSide = "LEFT";
+    /** Farbschema: GOLD, NEON, EIS, MINIMAL. */
+    public String theme = "GOLD";
+    /** Zuletzt versteigerte Items (IDs), neueste zuerst, für das Menü. */
+    public List<String> recentItems = new ArrayList<>();
+
     /** Wie lange beendete Auktionen in der Welt stehen bleiben (Sekunden). */
     public int keepEndedSeconds = 45;
 
@@ -86,6 +97,16 @@ public final class ModConfig {
         if (lastPurchasePrices == null) {
             lastPurchasePrices = new LinkedHashMap<>();
         }
+        if (recentItems == null) {
+            recentItems = new ArrayList<>();
+        }
+        if (theme == null) {
+            theme = "GOLD";
+        }
+        if (panelSide == null) {
+            panelSide = "LEFT";
+        }
+        panelScale = Math.max(0.6, Math.min(1.6, panelScale <= 0 ? 1.0 : panelScale));
         if (defaultDuration == null) {
             defaultDuration = "60s";
         }
@@ -104,6 +125,15 @@ public final class ModConfig {
             Files.move(tmp, dir().resolve("config.json"), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
         } catch (IOException e) {
             AuctionModClient.LOG.error("Konfiguration konnte nicht gespeichert werden", e);
+        }
+    }
+
+    /** Merkt sich ein Item als zuletzt versteigert (max. 8). */
+    public void rememberItem(String itemId) {
+        recentItems.remove(itemId);
+        recentItems.add(0, itemId);
+        while (recentItems.size() > 8) {
+            recentItems.remove(recentItems.size() - 1);
         }
     }
 

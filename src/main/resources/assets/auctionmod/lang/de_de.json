@@ -2,5 +2,6 @@
   "key.category.auctionmod.main": "Auction Mod",
   "key.auctionmod.menu": "Auktionsmenü öffnen",
   "key.auctionmod.focus": "Fokus-Auktion wechseln",
-  "key.auctionmod.disguise": "Blockoptik an/aus"
+  "key.auctionmod.disguise": "Blockoptik an/aus",
+  "key.auctionmod.quick": "Schnell-Auktion (Item in der Hand)"
 }

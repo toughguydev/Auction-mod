@@ -36,6 +36,7 @@ public final class AuctionModClient implements ClientModInitializer {
     public static KeyMapping openMenu;
     public static KeyMapping cycleFocus;
     public static KeyMapping toggleDisguise;
+    public static KeyMapping quickAuction;
 
     public static ModConfig config() {
         return config;
@@ -48,12 +49,14 @@ public final class AuctionModClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         config = ModConfig.load();
+        Theme.setPalette(config.theme);
         controller = new AuctionController(AuctionStore.load());
         Disguise.reload();
 
         KeyMapping.Category category = KeyMapping.Category.register(Identifier.fromNamespaceAndPath(MOD_ID, "main"));
         openMenu = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.auctionmod.menu", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_K, category));
         cycleFocus = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.auctionmod.focus", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_J, category));
+        quickAuction = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.auctionmod.quick", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_N, category));
         toggleDisguise = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.auctionmod.disguise", InputConstants.Type.KEYSYM, InputConstants.UNKNOWN.getValue(), category));
 
         // Nur System-Nachrichten (keine signierten Spieler-Chats) und keine Actionbar, damit nichts doppelt zählt.
@@ -73,6 +76,9 @@ public final class AuctionModClient implements ClientModInitializer {
                 AuctionController.toast(a == null
                     ? Theme.text("Keine laufende Auktion", Theme.MUTED)
                     : Theme.text("Fokus: ", Theme.MUTED).append(Theme.bold("#" + a.id + " " + a.itemName, Theme.accent(a))));
+            }
+            while (quickAuction.consumeClick()) {
+                controller.quickStart();
             }
             while (toggleDisguise.consumeClick()) {
                 config.disguiseEnabled = !config.disguiseEnabled;

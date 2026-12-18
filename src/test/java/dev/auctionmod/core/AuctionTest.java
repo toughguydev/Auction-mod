@@ -146,4 +146,20 @@ class AuctionTest {
         assertEquals("B", a.leader().player());
         assertEquals(2 * M, a.totalReceived());
     }
+
+    @Test
+    void overtakeReportsPreviousLeaderAndHypeCountsRecentPayments() {
+        Auction a = Auction.bid(2, "minecraft:diamond", "Diamond", 1, 0, 60_000, 0);
+        Auction.Result first = a.apply(pay("Anna", 2 * M, 1_000), 1_000);
+        assertFalse(first.overtook());
+        Auction.Result second = a.apply(pay("Ben", 3 * M, 2_000), 2_000);
+        assertTrue(second.overtook());
+        assertEquals("Anna", second.previousLeader());
+        // Anna baut nicht auf eigene Führung aus: Ben wird überboten
+        Auction.Result third = a.apply(pay("anna", 2 * M, 3_000), 3_000);
+        assertEquals("Ben", third.previousLeader());
+        // Eigene Führung ausbauen ist kein Überbieten
+        assertNull(a.apply(pay("Anna", 1 * M, 4_000), 4_000).previousLeader());
+        assertEquals(3, a.paymentsSince(4_000, 2_500));
+    }
 }

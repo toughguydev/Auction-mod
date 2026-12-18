@@ -36,12 +36,63 @@ public final class Theme {
     public static final int LINE = 0xFF262E3B;
     public static final int SCRIM = 0xB0080A0E;
 
+    /** Farbschemata für Tafel, HUD und Menü-Akzente. */
+    public enum Palette {
+        GOLD("Gold", 0xFFC857, 0xFF8A3D, 0x4DD8FF, 0x7B6CFF, 0xE00E1116),
+        NEON("Neon", 0xFF4FD8, 0x8A5CFF, 0x39FFD6, 0x2E8BFF, 0xE00C0818),
+        EIS("Eis", 0x9FE8FF, 0x5A8CFF, 0xC8F7FF, 0x7FD4FF, 0xE00A1420),
+        MINIMAL("Minimal", 0xF2F4F8, 0x9AA3B5, 0xD6E4FF, 0x8EA6D6, 0xF00F1012);
+
+        public final String label;
+        public final int bid;
+        public final int bidDeep;
+        public final int buy;
+        public final int buyDeep;
+        public final int panel;
+
+        Palette(String label, int bid, int bidDeep, int buy, int buyDeep, int panel) {
+            this.label = label;
+            this.bid = bid;
+            this.bidDeep = bidDeep;
+            this.buy = buy;
+            this.buyDeep = buyDeep;
+            this.panel = panel;
+        }
+
+        public static Palette byName(String name) {
+            for (Palette p : values()) {
+                if (p.name().equalsIgnoreCase(name)) {
+                    return p;
+                }
+            }
+            return GOLD;
+        }
+
+        public Palette next() {
+            return values()[(ordinal() + 1) % values().length];
+        }
+    }
+
+    private static Palette palette = Palette.GOLD;
+
+    public static Palette palette() {
+        return palette;
+    }
+
+    public static void setPalette(String name) {
+        palette = Palette.byName(name);
+    }
+
     public static int accent(Auction a) {
-        return a.mode == Auction.Mode.BUY_NOW ? CYAN : GOLD;
+        return a.mode == Auction.Mode.BUY_NOW ? palette.buy : palette.bid;
     }
 
     public static int accentDeep(Auction a) {
-        return a.mode == Auction.Mode.BUY_NOW ? CYAN_DEEP : GOLD_DEEP;
+        return a.mode == Auction.Mode.BUY_NOW ? palette.buyDeep : palette.bidDeep;
+    }
+
+    public static int panel() {
+        return palette.panel;
     }
 
     public static int argb(int rgb, int alpha) {
@@ -94,6 +145,20 @@ public final class Theme {
         MutableComponent out = Component.empty();
         if (filled > 0) {
             out.append(text("▬".repeat(filled), fillColor));
+        }
+        if (width - filled > 0) {
+            out.append(text("▬".repeat(width - filled), restColor));
+        }
+        return out;
+    }
+
+    /** Balken mit Farbverlauf im gefüllten Teil: links {@code from}, am Ende des Füllstands {@code to}. */
+    public static MutableComponent gradientBar(double fill, int width, int from, int to, int restColor) {
+        int filled = (int) Math.round(Math.max(0, Math.min(1, fill)) * width);
+        MutableComponent out = Component.empty();
+        for (int i = 0; i < filled; i++) {
+            float t = filled <= 1 ? 1 : (float) i / (filled - 1);
+            out.append(text("▬", lerp(from, to, t)));
         }
         if (width - filled > 0) {
             out.append(text("▬".repeat(width - filled), restColor));

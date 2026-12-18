@@ -49,7 +49,11 @@ bringt Interpolation, Glow und Billboard-Ausrichtung mit.
 - Tafel: Akzentkante, Status mit Glanz-Verlauf, Itemname, großer Betrag, Führender, Zeitbalken, Top 3, Fußzeile.
 - Animationen: Einblenden mit leichtem Überschwingen, Zahlen laufen hoch, Puls und Funken bei Geboten,
   Item dreht und schwebt mit Glow, Countdown rot pulsierend, Totem- und Feuerwerks-Partikel beim Sieg.
-- Töne: Glocke beim Start, Chime bei Geboten, Ticken in den letzten 5 Sekunden, Fanfare beim Ende. Abschaltbar.
+- Töne: Glocke beim Start, Pling bei Geboten (schnelle Gebote hintereinander klingen immer höher), Doppelton beim
+  Überbieten, steigende Töne im Countdown, Siegesmelodie beim Ende. Abschaltbar.
+- Runde 2: Gebots-Ticker, "ÜBERBOTEN!", Countdown 5-4-3-2-1, Spielerköpfe, Gewinner-Show mit Banner und Konfetti,
+  Neon-Ring statt Sockel, Zeitbalken mit Verlauf, echtes Item mit Verzauberungen, Farbschemata, Hype-Anzeige,
+  Schnell-Auktion, Schnellwahl im Menü, animiertes HUD, Bestenliste in Spalten, Größe/Höhe/Seite einstellbar.
 
 ## Tasten
 
@@ -57,6 +61,7 @@ bringt Interpolation, Glow und Billboard-Ausrichtung mit.
 |---|---|
 | K | Menü öffnen/schließen |
 | J | Fokus auf nächste laufende Auktion |
+| N | Schnell-Auktion mit dem Item in der Hand |
 | (frei) | Blockoptik an/aus |
 
 ## Meilensteine
@@ -67,6 +72,7 @@ bringt Interpolation, Glow und Billboard-Ausrichtung mit.
 4. [x] Tafel und Item in der Welt, Animationen
 5. [x] Mehrere Auktionen, Übersicht, Gewinner-Ansicht
 6. [x] Blockoptik
+6b. [x] Design-Runde 2 (Effekte, Köpfe, Themes, Schnell-Auktion)
 7. [ ] Test auf Donut mit echtem Account
 8. [ ] Hugo-Format ergänzen
 9. [ ] Portierung auf 26.2 (braucht Java 25)
@@ -76,4 +82,5 @@ bringt Interpolation, Glow und Billboard-Ausrichtung mit.
 - Echte Chat-Zeilen von Hugo SMP fehlen noch.
 - Itempreise: Außer dem Einkauf im Auktionshaus gibt es noch keine Preisquelle. `/sell`-Preise stehen auf Donut
   in einer GUI, die müsste man im Spiel ansehen, um sie auszulesen.
+- Spielerköpfe laden Skins über die Mojang-Server; ohne Verbindung zeigt der Kopf einen Standard-Skin.
 - Für 26.2 braucht der Build Java 25, das hier noch nicht installiert ist.

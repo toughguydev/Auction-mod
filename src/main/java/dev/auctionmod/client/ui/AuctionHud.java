@@ -21,7 +21,41 @@ public final class AuctionHud {
     private static final int CARD_H = 30;
     private static final int GAP = 4;
 
+    /** Animationszustand pro Auktion: wann die Karte erschien, letzte gesehene Zahlung. */
+    private static final class Anim {
+        long shownAt;
+        int payments;
+        long payAt;
+        String payText = "";
+        ItemStack icon;
+    }
+
+    private static final java.util.Map<Integer, Anim> ANIM = new java.util.HashMap<>();
+
     private AuctionHud() {
+    }
+
+    private static Anim anim(Auction a, long now) {
+        Anim an = ANIM.get(a.id);
+        if (an == null) {
+            an = new Anim();
+            an.shownAt = now;
+            an.payments = a.payments.size();
+            an.icon = dev.auctionmod.client.ItemStacks.of(a);
+            ANIM.put(a.id, an);
+        }
+        if (a.payments.size() > an.payments) {
+            var p = a.payments.get(a.payments.size() - 1);
+            an.payAt = now;
+            an.payText = "+$" + Money.format(p.amount) + " " + p.player;
+        }
+        an.payments = a.payments.size();
+        return an;
+    }
+
+    private static float easeOut(float t) {
+        t = Math.max(0, Math.min(1, t));
+        return 1 - (1 - t) * (1 - t) * (1 - t);
     }
 
     public static void render(GuiGraphics g, DeltaTracker delta) {
@@ -48,11 +82,18 @@ public final class AuctionHud {
         int y = 6;
 
         int max = Math.min(shown.size(), 5);
+        java.util.Set<Integer> alive = new java.util.HashSet<>();
         for (int i = 0; i < max; i++) {
             Auction a = shown.get(i);
-            drawCard(g, font, a, x, y, a.id == m.focusedId && a.isRunning(), now);
+            alive.add(a.id);
+            Anim an = anim(a, now);
+            // Karte gleitet vom Rand herein
+            float in = easeOut((now - an.shownAt) / 320f);
+            int off = Math.round((1 - in) * (CARD_W + 12)) * (right ? 1 : -1);
+            drawCard(g, font, a, x + off, y, a.id == m.focusedId && a.isRunning(), now, an);
             y += CARD_H + GAP;
         }
+        ANIM.keySet().retainAll(alive);
         if (shown.size() > max) {
             g.drawString(font, "+" + (shown.size() - max) + " weitere", x + 4, y, Theme.opaque(Theme.MUTED), true);
             y += 12;
@@ -66,7 +107,7 @@ public final class AuctionHud {
         }
     }
 
-    private static void drawCard(GuiGraphics g, Font font, Auction a, int x, int y, boolean focused, long now) {
+    private static void drawCard(GuiGraphics g, Font font, Auction a, int x, int y, boolean focused, long now, Anim an) {
         int acc = Theme.accent(a);
         boolean last = a.isRunning() && a.hasTimeLimit() && a.remaining(now) <= 10_000;
         int stripe = last ? Theme.RED : a.state == Auction.State.ENDED ? Theme.MINT : acc;
@@ -78,10 +119,13 @@ public final class AuctionHud {
             g.fill(x, y, x + CARD_W, y + 1, Theme.argb(stripe, 0x70));
         }
 
-        Item item = BuiltInRegistries.ITEM.getValue(Identifier.tryParse(a.itemId));
-        if (item != null) {
-            g.renderItem(new ItemStack(item), x + 7, y + 7);
+        // Aufblitzen bei einer neuen Zahlung
+        long since = now - an.payAt;
+        if (an.payAt > 0 && since < 600) {
+            int alpha = (int) (0x60 * (1 - since / 600f));
+            g.fill(x, y, x + CARD_W, y + CARD_H, Theme.argb(acc, alpha));
         }
+        g.renderItem(an.icon, x + 7, y + 7);
 
         int tx = x + 28;
         String name = a.itemName;
@@ -113,7 +157,17 @@ public final class AuctionHud {
         if (font.width(w) > maxWho) {
             w = font.plainSubstrByWidth(w, Math.max(0, maxWho - font.width("…"))) + "…";
         }
-        g.drawString(font, w, ax, y + 17, Theme.opaque(Theme.MUTED), false);
+        int whoColor = Theme.MUTED;
+        if (an.payAt > 0 && since < 2_500 && a.isRunning()) {
+            // Mini-Ticker: letzte Zahlung kurz statt des Namens
+            w = an.payText;
+            if (font.width(w) > maxWho) {
+                w = font.plainSubstrByWidth(w, Math.max(0, maxWho - font.width("…"))) + "…";
+            }
+            float fade = since < 2_000 ? 1f : 1 - (since - 2_000) / 500f;
+            whoColor = Theme.lerp(Theme.MUTED, Theme.MINT, fade);
+        }
+        g.drawString(font, w, ax, y + 17, Theme.opaque(whoColor), false);
 
         // Zeitlinie unten
         if (a.isRunning() && a.hasTimeLimit()) {

@@ -55,11 +55,11 @@ final class DevAutopilot {
             case 30 -> shot(mc, "01_start");
             case 40 -> pay("Mathios7", 5_000_000);
             case 43 -> shot(mc, "02_bid_pulse");
-            case 80 -> {
-                pay("Bob_Builder", 6_500_000);
-                pay("Kid123", 250_000);
-            }
-            case 120 -> shot(mc, "03_bidders");
+            case 80 -> pay("Bob_Builder", 6_500_000);
+            case 84 -> shot(mc, "03_overtake");
+            case 90 -> pay("Kid123", 250_000);
+            case 100 -> pay("Luna", 7_000_000);
+            case 120 -> shot(mc, "03b_hype_ranks");
             case 130 -> AuctionScreen.openOn("AUCTIONS");
             case 150 -> shot(mc, "04_menu_auctions");
             case 155 -> {
@@ -86,6 +86,20 @@ final class DevAutopilot {
             case 570 -> shot(mc, "10_two_auctions");
             case 600 -> pay("Steve", 10_000_000);
             case 606 -> shot(mc, "11_buynow_sold");
+            case 615 -> {
+                // Verzaubertes Schwert in die Hand (nur lokal) und per Schnell-Auktion starten
+                var reg = mc.level.registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT);
+                var sword = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.NETHERITE_SWORD);
+                sword.enchant(reg.getOrThrow(net.minecraft.world.item.enchantment.Enchantments.SHARPNESS), 5);
+                sword.enchant(reg.getOrThrow(net.minecraft.world.item.enchantment.Enchantments.LOOTING), 3);
+                sword.enchant(reg.getOrThrow(net.minecraft.world.item.enchantment.Enchantments.UNBREAKING), 3);
+                sword.enchant(reg.getOrThrow(net.minecraft.world.item.enchantment.Enchantments.MENDING), 1);
+                mc.player.getInventory().setItem(mc.player.getInventory().getSelectedSlot(), sword);
+                ctl.quickStart();
+                mc.player.getInventory().setItem(mc.player.getInventory().getSelectedSlot(), net.minecraft.world.item.ItemStack.EMPTY);
+            }
+            case 625 -> pay("Mathios7", 2_000_000);
+            case 635 -> shot(mc, "11b_enchanted_quick");
             case 640 -> {
                 AuctionModClient.config().disguises.put("minecraft:grass_block", "minecraft:diamond_block");
                 AuctionModClient.config().disguiseEnabled = true;
@@ -108,11 +122,24 @@ final class DevAutopilot {
         if (t > 705 && first != null && first.state == Auction.State.ENDED && endShotAt < 0) {
             endShotAt = t + 12;
         }
+        if (first != null && first.isRunning() && first.remaining(now) <= 3_400 && first.remaining(now) > 2_600 && !countdownShot) {
+            countdownShot = true;
+            shot(mc, "12b_countdown");
+        }
         if (t == endShotAt) {
             shot(mc, "13_ended");
         }
         if (endShotAt > 0 && t == endShotAt + 40) {
             shot(mc, "14_after");
+            AuctionModClient.config().theme = "NEON";
+            dev.auctionmod.client.ui.Theme.setPalette("NEON");
+            ctl.stages().rebuildAll();
+        }
+        if (endShotAt > 0 && t == endShotAt + 70) {
+            shot(mc, "15_neon");
+            AuctionModClient.config().theme = "GOLD";
+            dev.auctionmod.client.ui.Theme.setPalette("GOLD");
+            AuctionModClient.config().save();
             ctl.saveNow();
             mc.stop();
         }
@@ -123,6 +150,7 @@ final class DevAutopilot {
     }
 
     private int endShotAt = -1;
+    private boolean countdownShot;
 
     private static void pay(String who, long amount) {
         AuctionModClient.controller().handlePayment(new Payment(who, amount, System.currentTimeMillis(), "dev"), System.currentTimeMillis());

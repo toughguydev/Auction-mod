@@ -35,7 +35,15 @@ public final class Auction {
     }
 
     /** Ergebnis einer Zahlung, inklusive einer eventuellen Verlängerung. */
-    public record Result(Outcome outcome, long playerTotal, boolean extended, boolean bigExtension) {
+    public record Result(Outcome outcome, long playerTotal, boolean extended, boolean bigExtension, String previousLeader) {
+        public Result(Outcome outcome, long playerTotal, boolean extended, boolean bigExtension) {
+            this(outcome, playerTotal, extended, bigExtension, null);
+        }
+
+        /** Jemand anderes hat vorher geführt und wurde gerade überboten. */
+        public boolean overtook() {
+            return outcome == Outcome.NEW_LEADER && previousLeader != null;
+        }
     }
 
     /** Zeile der Bestenliste. */
@@ -50,6 +58,8 @@ public final class Auction {
     public String itemId = "minecraft:stone";
     public String itemName = "Item";
     public int count = 1;
+    /** Optional: das echte Item mit Verzauberungen, Name usw. als JSON (Codec), damit die Tafel es exakt zeigt. */
+    public String stackJson;
 
     public long minBid;
     public long buyNowPrice;
@@ -183,7 +193,8 @@ public final class Auction {
                 }
             }
         }
-        return new Result(leads && raisedTop ? Outcome.NEW_LEADER : Outcome.BID, mine.total(), extended, extended && big);
+        String prev = before != null && leads && !before.player().equalsIgnoreCase(mine.player()) ? before.player() : null;
+        return new Result(leads && raisedTop ? Outcome.NEW_LEADER : Outcome.BID, mine.total(), extended, extended && big, prev);
     }
 
     /** Setzt das Ende höchstens nach hinten, nie nach vorne: dadurch stapeln sich Verlängerungen nicht. */
@@ -325,6 +336,18 @@ public final class Auction {
     /** Einnahmen minus Wert des Items. Nur sinnvoll, wenn {@link #itemValue} bekannt ist. */
     public long profit() {
         return totalReceived() - itemValue;
+    }
+
+    /** Anzahl der Zahlungen in den letzten {@code windowMs} Millisekunden, für die Hype-Anzeige. */
+    public int paymentsSince(long now, long windowMs) {
+        int n = 0;
+        for (int i = payments.size() - 1; i >= 0; i--) {
+            if (now - payments.get(i).time > windowMs) {
+                break;
+            }
+            n++;
+        }
+        return n;
     }
 
     /** Was ein Spieler beim Sofortkauf noch zahlen muss. */

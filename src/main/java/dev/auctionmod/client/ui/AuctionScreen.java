@@ -68,6 +68,10 @@ public final class AuctionScreen extends Screen {
     private static String newValue = "";
     private static boolean newAntiSnipe = true;
     private static String newSearch = "";
+    /** Das echte Item aus der Hand (mit Verzauberungen) als JSON, nur solange dieses Item gewählt ist. */
+    private static String newStackJson = null;
+    private static String newStackName = null;
+    private static ItemStack newStack = null;
     private static int selectedId = Integer.MIN_VALUE;
 
     private static final int UNASSIGNED = -1;
@@ -83,6 +87,7 @@ public final class AuctionScreen extends Screen {
     private int gridScroll;
     private EditBox searchBox, countBox, durationBox, minBidBox, priceBox, valueBox;
     private String startError = "";
+    private int recentCount;
 
     // Auktionen
     private int listScroll;
@@ -367,7 +372,26 @@ public final class AuctionScreen extends Screen {
             minBidBox = null;
         }
 
-        int fy2 = fy + 32;
+        // Schnellwahl: Dauer und Mindestgebot/Preis mit einem Klick
+        int chipY = fy + 17;
+        String[] durs = {"30s", "1m", "2m", "5m"};
+        for (int i = 0; i < durs.length; i++) {
+            final String d = durs[i];
+            addRenderableWidget(new FlatButton(cx + i * 27, chipY, 24, 11, Component.literal(d), Style.SUBTLE, accentNew(), () -> durationBox.setValue(d)));
+        }
+        String[] mins = {"1M", "5M", "10M", "50M"};
+        int mw = Math.max(20, (fw - 110 - 9) / 4);
+        for (int i = 0; i < mins.length; i++) {
+            final String v = mins[i];
+            addRenderableWidget(new FlatButton(cx + 110 + i * (mw + 3), chipY, mw, 11, Component.literal(v), Style.SUBTLE, accentNew(), () -> {
+                EditBox target = minBidBox != null ? minBidBox : priceBox;
+                if (target != null) {
+                    target.setValue(v);
+                }
+            }));
+        }
+
+        int fy2 = fy + 44;
         valueBox = addRenderableWidget(Widgets.field(font, cx, fy2, fw / 2 - 4, newValue, "optional", 16));
         if (newMode == Auction.Mode.BID) {
             addRenderableWidget(new Toggle(cx + fw / 2 + 6, fy2 + 2, fw / 2 - 6, Component.literal("Snipe-Schutz"), Theme.GOLD, () -> newAntiSnipe, v -> newAntiSnipe = v));
@@ -399,7 +423,22 @@ public final class AuctionScreen extends Screen {
     private void filterItems() {
         String q = newSearch.toLowerCase(Locale.ROOT).trim();
         filteredItems = new ArrayList<>();
+        if (q.isEmpty()) {
+            // Zuletzt versteigerte Items zuerst
+            for (String id : cfg().recentItems) {
+                for (Entry<Item> e : allItems) {
+                    if (BuiltInRegistries.ITEM.getKey(e.value()).toString().equals(id)) {
+                        filteredItems.add(e);
+                        break;
+                    }
+                }
+            }
+        }
+        recentCount = filteredItems.size();
         for (Entry<Item> e : allItems) {
+            if (q.isEmpty() && filteredItems.subList(0, recentCount).contains(e)) {
+                continue;
+            }
             if (q.isEmpty() || e.name().toLowerCase(Locale.ROOT).contains(q) || BuiltInRegistries.ITEM.getKey(e.value()).getPath().contains(q.replace(' ', '_'))) {
                 filteredItems.add(e);
             }
@@ -416,11 +455,17 @@ public final class AuctionScreen extends Screen {
             return;
         }
         selectItem(held.getItem());
+        newStackJson = dev.auctionmod.client.ItemStacks.encode(held);
+        newStackName = Disguise.bypass(() -> held.getHoverName().getString());
+        newStack = held.copyWithCount(1);
         countBox.setValue(String.valueOf(held.getCount()));
     }
 
     private void selectItem(Item item) {
         newItemId = BuiltInRegistries.ITEM.getKey(item).toString();
+        newStackJson = null;
+        newStackName = null;
+        newStack = null;
         startError = "";
         // Wert aus dem letzten /ah-Kauf vorschlagen
         String name = Disguise.realName(item).getString();
@@ -457,7 +502,7 @@ public final class AuctionScreen extends Screen {
         long dur = Theme.parseDuration(newDuration);
         long now = System.currentTimeMillis();
         int count = parseCount();
-        String name = Disguise.realName(item).getString();
+        String name = newStackName != null ? newStackName : Disguise.realName(item).getString();
         Auction a;
         if (newMode == Auction.Mode.BID) {
             if (dur < 5_000) {
@@ -485,6 +530,7 @@ public final class AuctionScreen extends Screen {
             a = Auction.buyNow(0, newItemId, name, count, price, dur, now);
         }
         a.itemValue = Money.parse(newValue).orElse(0);
+        a.stackJson = newStackJson;
         ctl().start(a);
         selectedId = a.id;
         startError = "";
@@ -524,6 +570,9 @@ public final class AuctionScreen extends Screen {
                     Widgets.outline(g, x, y, x + 18, y + 18, Theme.opaque(acc));
                 } else if (hov) {
                     Widgets.round(g, x, y, x + 18, y + 18, Theme.argb(0xFFFFFF, 0x18));
+                }
+                if (idx < recentCount && newSearch.isBlank()) {
+                    g.fill(x + 1, y + 16, x + 17, y + 17, Theme.argb(acc, 0x90));
                 }
                 Disguise.bypass(() -> {
                     g.renderItem(e.icon(), x + 1, y + 1);
@@ -581,15 +630,17 @@ public final class AuctionScreen extends Screen {
 
     /** Kleine Nachbildung der Tafel, damit man vor dem Start sieht, wie es aussieht. */
     private void drawPreview(GuiGraphics g, int x, int y, int w, int h, Item item) {
-        int acc = accentNew();
-        int deep = newMode == Auction.Mode.BUY_NOW ? Theme.CYAN_DEEP : Theme.GOLD_DEEP;
+        // Die Vorschau zeigt das gewählte Farbschema der Tafel
+        Theme.Palette pal = Theme.palette();
+        int acc = newMode == Auction.Mode.BUY_NOW ? pal.buy : pal.bid;
+        int deep = newMode == Auction.Mode.BUY_NOW ? pal.buyDeep : pal.bidDeep;
         long t = System.currentTimeMillis();
 
         label(g, "VORSCHAU", x, y);
         int py = y + 12;
         int ph = 160;
         Widgets.round(g, x, py, x + w, py + ph, Theme.opaque(0x0B0D12));
-        Widgets.round(g, x + 6, py + 6, x + w - 6, py + ph - 6, Theme.PANEL);
+        Widgets.round(g, x + 6, py + 6, x + w - 6, py + ph - 6, Theme.panel());
         g.fill(x + 7, py + 6, x + w - 7, py + 7, Theme.opaque(acc));
 
         int mid = x + w / 2;
@@ -598,9 +649,10 @@ public final class AuctionScreen extends Screen {
         Component head = Theme.text((t / 500) % 2 == 0 ? "● " : "○ ", Theme.RED).append(Theme.gradient(label, acc, deep, true, shine));
         small(g, head, mid, py + 12, 0.7f);
 
-        String name = item == null ? "Item wählen" : Disguise.realName(item).getString();
+        String name = item == null ? "Item wählen" : newStackName != null ? newStackName : Disguise.realName(item).getString();
         int count = countBox == null ? 1 : parseCount();
-        small(g, Theme.bold((count > 1 ? count + "× " : "") + name, item == null ? Theme.FAINT : Theme.TEXT), mid, py + 22, 0.85f);
+        int nameColor = item == null ? Theme.FAINT : newStack != null ? dev.auctionmod.client.ItemStacks.rarityColor(newStack, Theme.TEXT) : Theme.TEXT;
+        small(g, Theme.bold((count > 1 ? count + "× " : "") + name, nameColor), mid, py + 22, 0.85f);
 
         // Item schwebt über der Tafel
         if (item != null) {
@@ -609,7 +661,7 @@ public final class AuctionScreen extends Screen {
             g.pose().translate(mid - 12, py + 34 + bob);
             g.pose().scale(1.5f, 1.5f);
             Disguise.bypass(() -> {
-                g.renderItem(new ItemStack(item), 0, 0);
+                g.renderItem(newStack != null ? newStack : new ItemStack(item), 0, 0);
                 return null;
             });
             g.pose().popMatrix();
@@ -631,7 +683,11 @@ public final class AuctionScreen extends Screen {
         int bx1 = x + 16, bx2 = x + w - 16, by = py + 100;
         g.fill(bx1, by, bx2, by + 2, Theme.opaque(Theme.FAINT));
         float prog = (t % 6000) / 6000f;
-        g.fill(bx1, by, bx1 + Math.round((bx2 - bx1) * (1 - prog)), by + 2, Theme.opaque(acc));
+        int filled = Math.round((bx2 - bx1) * (1 - prog));
+        int end = prog < 0.5f ? Theme.lerp(acc, deep, prog * 2) : Theme.lerp(deep, Theme.RED, (prog - 0.5f) * 2);
+        for (int i = 0; i < filled; i++) {
+            g.fill(bx1 + i, by, bx1 + i + 1, by + 2, Theme.opaque(Theme.lerp(acc, end, filled <= 1 ? 1 : (float) i / (filled - 1))));
+        }
 
         String dur = durationBox == null ? "" : durationBox.getValue();
         long ms = Theme.parseDuration(dur);
@@ -1085,12 +1141,48 @@ public final class AuctionScreen extends Screen {
                 // Eingabe noch unvollständig
             }
         });
+        EditBox size = addRenderableWidget(Widgets.field(font, x2 + colW / 2 + 3, y + 44, colW / 2 - 3, String.valueOf(c.panelScale), "1.0", 4));
+        size.setResponder(s -> {
+            try {
+                double v = Double.parseDouble(s);
+                if (v >= 0.6 && v <= 1.6 && v != c.panelScale) {
+                    c.panelScale = v;
+                    ctl().stages().rebuildAll();
+                }
+            } catch (NumberFormatException ignored) {
+                // Eingabe noch unvollständig
+            }
+        });
+        EditBox height = addRenderableWidget(Widgets.field(font, x2, y + 84, colW / 2 - 3, String.valueOf(c.panelHeight), "0.0", 5));
+        height.setResponder(s -> {
+            try {
+                c.panelHeight = Math.max(-2, Math.min(2, Double.parseDouble(s)));
+            } catch (NumberFormatException ignored) {
+                // Eingabe noch unvollständig
+            }
+        });
+        addRenderableWidget(new FlatButton(cx, y + 84, colW / 2 - 3, 14, Component.empty(), Style.GHOST, Theme.GOLD, () -> {
+            c.theme = Theme.palette().next().name();
+            Theme.setPalette(c.theme);
+            ctl().stages().rebuildAll();
+        }).dynamicLabel(() -> Component.literal("Farbe: " + Theme.palette().label)));
+        addRenderableWidget(new FlatButton(cx + colW / 2 + 3, y + 84, colW / 2 - 3, 14, Component.empty(), Style.GHOST, Theme.GOLD, () -> {
+            c.panelSide = switch (c.panelSide.toUpperCase(Locale.ROOT)) {
+                case "LEFT" -> "CENTER";
+                case "CENTER" -> "RIGHT";
+                default -> "LEFT";
+            };
+        }).dynamicLabel(() -> Component.literal("Seite: " + switch (c.panelSide.toUpperCase(Locale.ROOT)) {
+            case "LEFT" -> "Links";
+            case "CENTER" -> "Mitte";
+            default -> "Rechts";
+        })));
         EditBox keep = addRenderableWidget(Widgets.field(font, x2, y + 44, colW / 2 - 3, String.valueOf(c.keepEndedSeconds), "45", 4));
         keep.setFilter(s -> s.matches("[0-9]*"));
         keep.setResponder(s -> c.keepEndedSeconds = s.isEmpty() ? 0 : Integer.parseInt(s));
 
         // Snipe-Schutz
-        int sy = y + 102;
+        int sy = y + 130;
         int fw = (cw - 4 * 6) / 5;
         String[] values = {
             String.valueOf(c.antiSnipe.windowSeconds), String.valueOf(c.antiSnipe.bigThresholdPercent),
@@ -1148,9 +1240,12 @@ public final class AuctionScreen extends Screen {
         }
         label(g, "DAUER", x2, y);
         label(g, "ABSTAND", x2 + colW / 2 + 3, y);
-        label(g, "TAFEL NACH ENDE s", x2, y + 34);
+        label(g, "NACH ENDE s", x2, y + 34);
+        label(g, "GRÖSSE", x2 + colW / 2 + 3, y + 34);
+        label(g, "HÖHE", x2, y + 74);
+        label(g, "TAFEL", cx, y + 74);
 
-        int sy = y + 102;
+        int sy = y + 130;
         int fw = (cw - 4 * 6) / 5;
         g.drawString(font, Theme.bold("Snipe-Schutz", Theme.TEXT), cx, sy - 26, -1, false);
         String[] labels = {"FENSTER s", "GROSS AB %", "GROSS +s", "KLEIN +s", "MAX GROSS"};

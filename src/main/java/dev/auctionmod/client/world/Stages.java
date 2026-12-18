@@ -17,17 +17,25 @@ public final class Stages {
 
     /** Setzt den Anker einer neuen Auktion vor den Spieler und weicht anderen Tafeln seitlich aus. */
     public static void placeInFront(Auction a, LocalPlayer player, Iterable<Auction> others) {
-        double dist = AuctionModClient.config().panelDistance;
+        var cfg = AuctionModClient.config();
+        double dist = cfg.panelDistance;
+        double sc = cfg.panelScale;
         float yaw = player.getYRot();
         double r = Math.toRadians(yaw);
         Vec3 fwd = new Vec3(-Math.sin(r), 0, Math.cos(r));
         Vec3 right = new Vec3(-Math.cos(r), 0, -Math.sin(r));
-        Vec3 base = player.getEyePosition().add(fwd.scale(dist)).add(0, -0.35, 0);
+        // Seitlich versetzt, damit Item und Tafel nicht über dem Fadenkreuz hängen
+        double side = switch (cfg.panelSide.toUpperCase(java.util.Locale.ROOT)) {
+            case "LEFT" -> -1.95 * sc;
+            case "RIGHT" -> 1.95 * sc;
+            default -> 0;
+        };
+        Vec3 base = player.getEyePosition().add(fwd.scale(dist)).add(right.scale(side)).add(0, -0.35 * sc + cfg.panelHeight, 0);
         Vec3 pos = base;
-        for (int step = 1; step < 12 && occupied(pos, a, others); step++) {
+        for (int step = 1; step < 12 && occupied(pos, a, others, right, sc); step++) {
             // abwechselnd rechts und links ausweichen: +1, -1, +2, -2, ...
             int n = (step + 1) / 2;
-            pos = base.add(right.scale((step % 2 == 1 ? n : -n) * 3.8));
+            pos = base.add(right.scale((step % 2 == 1 ? n : -n) * 3.8 * sc));
         }
         a.x = pos.x;
         a.y = pos.y;
@@ -37,9 +45,19 @@ public final class Stages {
         a.dimension = player.level().dimension().identifier().toString();
     }
 
-    private static boolean occupied(Vec3 pos, Auction self, Iterable<Auction> others) {
+    /**
+     * Belegt, wenn eine andere Tafel aus Sicht des Spielers seitlich zu nah steht, auch wenn sie davor oder dahinter
+     * ist (sonst würden sie sich nach dem Zurücklaufen überdecken).
+     */
+    private static boolean occupied(Vec3 pos, Auction self, Iterable<Auction> others, Vec3 right, double sc) {
         for (Auction o : others) {
-            if (o != self && !o.state.equals(Auction.State.CANCELLED) && new Vec3(o.x, o.y, o.z).distanceTo(pos) < 3.6) {
+            if (o == self || o.state == Auction.State.CANCELLED) {
+                continue;
+            }
+            Vec3 d = new Vec3(o.x, o.y, o.z).subtract(pos);
+            double lateral = Math.abs(d.x * right.x + d.z * right.z);
+            double depth = Math.sqrt(Math.max(0, d.x * d.x + d.z * d.z - lateral * lateral));
+            if (lateral < 3.6 * sc && depth < 10 && Math.abs(d.y) < 2.5) {
                 return true;
             }
         }
@@ -98,6 +116,11 @@ public final class Stages {
             s.remove();
         }
         stages.clear();
+    }
+
+    /** Baut alle Tafeln neu, z. B. nach geänderter Größe oder Farbe. */
+    public void rebuildAll() {
+        removeAll();
     }
 
     /** Baut die Tafel einer Auktion neu, z. B. nach dem Verschieben. */

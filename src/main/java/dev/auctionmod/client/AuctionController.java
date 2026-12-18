@@ -26,6 +26,15 @@ public final class AuctionController {
     private boolean dirty;
     private int saveCooldown;
     private long lastBeepSecond = -1;
+    private long lastBidAt;
+    private int combo;
+    /** Geplante Töne: Melodien und Doppeltöne laufen über Ticks. */
+    private final List<Note> notes = new java.util.ArrayList<>();
+
+    private record Note(int at, SoundEvent sound, float pitch, float volume) {
+    }
+
+    private int tickCount;
 
     public AuctionController(AuctionManager manager) {
         this.manager = manager;
@@ -93,24 +102,34 @@ public final class AuctionController {
             }
             case BOUGHT -> {
                 if (stage != null) {
-                    stage.onBid(r);
+                    stage.onBid(r, payment);
                     stage.onEnded();
                 }
-                play(SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, 1.0f);
+                winMelody();
             }
             case DONATION -> {
                 if (stage != null) {
-                    stage.onBid(r);
+                    stage.onBid(r, payment);
                 }
                 play(SoundEvents.AMETHYST_BLOCK_CHIME, 1.2f);
             }
             default -> {
                 if (stage != null) {
-                    stage.onBid(r);
+                    stage.onBid(r, payment);
                 }
-                play(SoundEvents.NOTE_BLOCK_CHIME, r.outcome() == Auction.Outcome.NEW_LEADER ? 1.6f : 1.2f);
+                // Schnelle Gebote hintereinander klingen immer höher
+                combo = now - lastBidAt < 6_000 ? Math.min(combo + 1, 8) : 0;
+                lastBidAt = now;
+                float pitch = (float) Math.min(2.0, Math.pow(2, combo * 2 / 12.0) * 0.9);
+                play(SoundEvents.NOTE_BLOCK_PLING, pitch);
+                if (r.overtook()) {
+                    // Überboten: kurzer Doppelton
+                    schedule(0, SoundEvents.NOTE_BLOCK_BIT, 1.0f, 0.8f);
+                    schedule(3, SoundEvents.NOTE_BLOCK_BIT, 1.5f, 0.8f);
+                }
                 if (r.extended()) {
-                    play(SoundEvents.NOTE_BLOCK_BELL, 0.8f);
+                    schedule(5, SoundEvents.NOTE_BLOCK_BELL.value(), 0.7f, 1f);
+                    schedule(9, SoundEvents.NOTE_BLOCK_BELL.value(), 0.94f, 1f);
                 }
             }
         }
@@ -124,9 +143,38 @@ public final class AuctionController {
             Stages.placeInFront(auction, mc.player, manager.auctions);
         }
         manager.add(auction);
+        AuctionModClient.config().rememberItem(auction.itemId);
+        AuctionModClient.config().save();
         markDirty();
-        play(SoundEvents.NOTE_BLOCK_BELL, 1.4f);
+        schedule(0, SoundEvents.NOTE_BLOCK_BELL.value(), 1.0f, 1f);
+        schedule(4, SoundEvents.NOTE_BLOCK_BELL.value(), 1.5f, 1f);
         return auction;
+    }
+
+    /** Schnell-Auktion: Item in der Hand, Standarddauer und -mindestgebot aus den Einstellungen. */
+    public void quickStart() {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null) {
+            return;
+        }
+        net.minecraft.world.item.ItemStack held = mc.player.getMainHandItem();
+        if (held.isEmpty()) {
+            mc.player.displayClientMessage(Theme.text("Nimm das Item für die Schnell-Auktion in die Hand.", Theme.MUTED), true);
+            return;
+        }
+        ModConfig c = AuctionModClient.config();
+        long dur = Math.max(5_000, Theme.parseDuration(c.defaultDuration));
+        long min = c.defaultMinBid == null || c.defaultMinBid.isBlank() ? 0 : Money.parse(c.defaultMinBid).orElse(0);
+        String id = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(held.getItem()).toString();
+        String name = Disguise.bypass(() -> held.getHoverName().getString());
+        Auction a = Auction.bid(0, id, name, held.getCount(), min, dur, System.currentTimeMillis());
+        a.antiSnipe = c.antiSnipe.copy();
+        a.stackJson = ItemStacks.encode(held);
+        long per = rememberedPrice(name);
+        a.itemValue = per * held.getCount();
+        start(a);
+        mc.player.displayClientMessage(Theme.bold("▶ Schnell-Auktion: ", Theme.accent(a))
+            .append(Theme.text(a.count + "× " + name + " · " + Theme.time(dur), Theme.TEXT)), true);
     }
 
     public void endNow(Auction a) {
@@ -136,7 +184,7 @@ public final class AuctionController {
         if (s != null) {
             s.onEnded();
         }
-        play(SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, 1.0f);
+        winMelody();
         markDirty();
     }
 
@@ -170,7 +218,7 @@ public final class AuctionController {
             if (s != null) {
                 s.onEnded();
             }
-            play(SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, 1.0f);
+            winMelody();
             if (a.winner != null) {
                 toast(Theme.bold("♛ " + a.winner, Theme.MINT)
                     .append(Theme.text(" gewinnt " + a.itemName + " für ", Theme.TEXT))
@@ -179,14 +227,26 @@ public final class AuctionController {
             markDirty();
         }
 
-        // Ticken in den letzten 5 Sekunden der fokussierten Auktion
+        // Countdown 5..1 der fokussierten Auktion: Töne steigen
         Auction focus = manager.focused();
-        if (focus != null && focus.hasTimeLimit()) {
+        if (focus != null && focus.isRunning() && focus.hasTimeLimit()) {
             long rem = focus.remaining(now);
-            long sec = rem / 1000;
+            long sec = (rem + 999) / 1000;
             if (rem <= 5_000 && rem > 0 && sec != lastBeepSecond) {
                 lastBeepSecond = sec;
-                play(SoundEvents.NOTE_BLOCK_HAT, 1.0f + (5 - sec) * 0.1f);
+                float[] scale = {1.0f, 1.12f, 1.26f, 1.335f, 1.5f};
+                play(SoundEvents.NOTE_BLOCK_PLING, scale[(int) Math.max(0, Math.min(4, 5 - sec))] * 0.8f);
+                play(SoundEvents.NOTE_BLOCK_HAT, 1.4f);
+            }
+        }
+
+        tickCount++;
+        java.util.Iterator<Note> it = notes.iterator();
+        while (it.hasNext()) {
+            Note n = it.next();
+            if (n.at() <= tickCount) {
+                play(n.sound(), n.pitch(), n.volume());
+                it.remove();
             }
         }
 
@@ -207,10 +267,35 @@ public final class AuctionController {
     // ------------------------------------------------------------------ Ausgabe
 
     private void play(SoundEvent sound, float pitch) {
+        play(sound, pitch, 1f);
+    }
+
+    private void play(SoundEvent sound, float pitch, float volume) {
         ModConfig c = AuctionModClient.config();
         if (c.sounds) {
-            Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(sound, pitch, c.soundVolume));
+            Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(sound, pitch, c.soundVolume * volume));
         }
+    }
+
+    private void schedule(int delayTicks, Holder<SoundEvent> sound, float pitch, float volume) {
+        schedule(delayTicks, sound.value(), pitch, volume);
+    }
+
+    private void schedule(int delayTicks, SoundEvent sound, float pitch, float volume) {
+        notes.add(new Note(tickCount + delayTicks, sound, pitch, volume));
+    }
+
+    /** Kleine Siegesmelodie: Dur-Dreiklang aufwärts, dann ein voller Akkord. */
+    private void winMelody() {
+        float[] up = {0.75f, 0.94f, 1.12f, 1.5f};
+        for (int i = 0; i < up.length; i++) {
+            schedule(i * 3, SoundEvents.NOTE_BLOCK_BELL.value(), up[i], 1f);
+            schedule(i * 3, SoundEvents.NOTE_BLOCK_HARP, up[i], 0.6f);
+        }
+        schedule(13, SoundEvents.NOTE_BLOCK_PLING, 1.5f, 1f);
+        schedule(13, SoundEvents.NOTE_BLOCK_PLING, 1.12f, 0.8f);
+        schedule(13, SoundEvents.NOTE_BLOCK_PLING, 0.75f, 0.8f);
+        schedule(16, SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, 1.0f, 0.6f);
     }
 
     private void play(Holder<SoundEvent> sound, float pitch) {
