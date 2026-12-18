@@ -110,6 +110,7 @@ public final class AuctionStage {
     /** Ticks seit dem Gewinn, -1 = keine Gewinner-Show. */
     private int ceremony = -1;
     private String headName = "";
+    private float panelYaw;
     private int rankNamesW;
     private int rankAmountsW;
     private String winnerHeadName = "";
@@ -138,11 +139,11 @@ public final class AuctionStage {
         rankAmounts = text((byte) (SHADOW | ALIGN_RIGHT));
         footer = text(SHADOW);
         leaderHead = itemDisplay();
-        leaderHead.setBillboardConstraints(Display.BillboardConstraints.VERTICAL);
+        leaderHead.setBillboardConstraints(Display.BillboardConstraints.FIXED);
 
         item = itemDisplay();
         if (flatItem) {
-            item.setBillboardConstraints(Display.BillboardConstraints.VERTICAL);
+            item.setBillboardConstraints(Display.BillboardConstraints.FIXED);
         }
         item.setItemStack(stack);
         item.setSharedFlag(6, true);
@@ -156,7 +157,7 @@ public final class AuctionStage {
         countdown = text(SHADOW);
         banner = text(SHADOW);
         winnerHead = itemDisplay();
-        winnerHead.setBillboardConstraints(Display.BillboardConstraints.VERTICAL);
+        winnerHead.setBillboardConstraints(Display.BillboardConstraints.FIXED);
 
         layout();
         initStaticText();
@@ -185,7 +186,7 @@ public final class AuctionStage {
     private Display.TextDisplay text(byte flags) {
         Display.TextDisplay d = new Display.TextDisplay(EntityType.TEXT_DISPLAY, level);
         setup(d);
-        d.setBillboardConstraints(Display.BillboardConstraints.VERTICAL);
+        d.setBillboardConstraints(Display.BillboardConstraints.FIXED);
         d.setLineWidth(2000);
         d.setBackgroundColor(0);
         d.setFlags(flags);
@@ -206,6 +207,19 @@ public final class AuctionStage {
         d.setViewRange(2.0f);
         d.setTransformationInterpolationDuration(1);
         entities.add(d);
+    }
+
+    /**
+     * Feste Drehung: parallel zum Bildschirm, so wie der Spieler beim Aufstellen geschaut hat. Früher drehte sich
+     * jedes Teil bei jeder Kopfbewegung zur Kamera, das sah zappelig aus.
+     */
+    private float facing() {
+        return auction.yaw - 180f;
+    }
+
+    private static void face(Display d, float yRot) {
+        d.setYRot(yRot);
+        d.yRotO = yRot;
     }
 
     private Vec3 forward() {
@@ -249,6 +263,14 @@ public final class AuctionStage {
         }
         countdown.setPos(itemPos.x, top - 0.15 * s, itemPos.z);
         winnerHead.setPos(itemPos.x, top + 0.05 * s, itemPos.z);
+        // Alles schaut fest zum Spieler: nichts dreht oder wackelt mehr, wenn man sich umsieht
+        panelYaw = facing();
+        for (Display d : entities) {
+            face(d, panelYaw);
+        }
+        for (Display.TextDisplay seg : ring) {
+            face(seg, 0);
+        }
         int lines = Math.min(4, Math.max(1, enchants.size()));
         enchantLine.setPos(itemPos.x, top - (ITEM_Y + 0.6 + lines * 0.25 * 0.36) * s, itemPos.z);
     }
@@ -401,7 +423,7 @@ public final class AuctionStage {
         d.setBrightnessOverride(new Brightness(15, 15));
         d.setViewRange(2.0f);
         d.setTransformationInterpolationDuration(1);
-        d.setBillboardConstraints(Display.BillboardConstraints.VERTICAL);
+        d.setBillboardConstraints(Display.BillboardConstraints.FIXED);
         d.setBackgroundColor(0);
         d.setFlags(SHADOW);
         d.setLineWidth(2000);
@@ -410,6 +432,7 @@ public final class AuctionStage {
             : Theme.bold("+$" + Money.format(p.amount), Theme.accent(auction));
         d.setText(c.append(Theme.text("  " + p.player, Theme.TEXT)));
         d.setPos(col.x, top + 0.04 * s, col.z);
+        face(d, panelYaw);
         for (Ticker t : tickers) {
             t.lift += 0.16f;
         }
