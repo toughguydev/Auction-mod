@@ -33,6 +33,9 @@ public final class Money {
         }
         if (multiplier != 1) {
             s = s.substring(0, s.length() - 1);
+        } else if (s.matches("[0-9]{1,3}(\\.[0-9]{3})+(,[0-9]{1,2})?")) {
+            // Deutsche Schreibweise ohne Kürzel: "1.000" = tausend, "1.500,50" = 1500,50
+            s = s.replace(".", "").replace(',', '.');
         }
         // Tausendertrennzeichen: "1,500,000" -> "1500000". Ein einzelnes Komma mit 1-2 Nachkommastellen ("5,5M") ist ein Dezimalkomma.
         if (s.indexOf(',') >= 0) {

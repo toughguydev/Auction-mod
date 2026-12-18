@@ -69,4 +69,17 @@ class ChatParserTest {
         assertEquals(1, custom.errors().size());
         assertEquals(2_000L, custom.parsePayment("Bob gave you 2K coins", 0).orElseThrow().amount);
     }
+
+    @Test
+    void germanServerPayment() {
+        ChatParser p = ChatParser.defaults();
+        var pay = p.parsePayment("nebix134 hat dir $ 1 gezahlt", 0).orElseThrow();
+        assertEquals("nebix134", pay.player);
+        assertEquals(1, pay.amount);
+        assertEquals(5_000_000, p.parsePayment("§aMathios7 §7hat dir §a$5M §7gezahlt", 0).orElseThrow().amount);
+        assertEquals(1_000, p.parsePayment("Bob hat dir $\u00A01.000 gezahlt", 0).orElseThrow().amount);
+        assertEquals(250, p.parsePayment("Kid hat dir 250$ gezahlt!", 0).orElseThrow().amount);
+        // Gefälscht im Spielerchat: davor steht Name und Doppelpunkt
+        assertTrue(p.parsePayment("<Troll> nebix134 hat dir $ 1000 gezahlt", 0).isEmpty());
+    }
 }

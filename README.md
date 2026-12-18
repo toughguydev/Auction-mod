@@ -43,7 +43,8 @@ Snipe-Schutz. Der Server braucht nichts, andere Spieler sehen die Mod nicht.
 
 ## Andere Server
 
-Eingebaut sind die Formate von Donut (`Name paid you $5M`) und EssentialsX (`$5,000 has been received from Name.`).
+Eingebaut sind die Formate von Donut (`Name paid you $5M`), EssentialsX (`$5,000 has been received from Name.`) und
+deutschen Servern (`Name hat dir $ 1 gezahlt`).
 Für andere Server ein Muster in `config/auctionmod/config.json` unter `paymentPatterns` ergänzen, mit den Gruppen
 `(?<player>…)` und `(?<amount>…)`. Im Menü unter "Einstellungen" kannst du eine Chat-Zeile einfügen und siehst sofort,
 ob sie erkannt wird.

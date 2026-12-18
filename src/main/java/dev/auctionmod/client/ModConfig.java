@@ -85,6 +85,12 @@ public final class ModConfig {
         if (paymentPatterns == null || paymentPatterns.isEmpty()) {
             paymentPatterns = new ArrayList<>(ChatParser.defaultPaymentPatterns());
         }
+        // Neue eingebaute Muster auch in ältere Konfigurationen übernehmen
+        for (String def : ChatParser.defaultPaymentPatterns()) {
+            if (!paymentPatterns.contains(def)) {
+                paymentPatterns.add(def);
+            }
+        }
         if (purchasePatterns == null) {
             purchasePatterns = new ArrayList<>(ChatParser.defaultPurchasePatterns());
         }

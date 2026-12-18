@@ -20,6 +20,8 @@ public final class ChatParser {
     public static final String DONUT_PAYMENT = "^(?<player>\\.?[A-Za-z0-9_]{1,16}) paid you \\$(?<amount>[0-9][0-9.,]*[KkMmBbTt]?)\\.?$";
     /** EssentialsX-Standard, viele andere SMPs: "$5,000 has been received from Mathios7." */
     public static final String ESSENTIALS_PAYMENT = "^\\$(?<amount>[0-9][0-9.,]*[KkMmBbTt]?) has been received from (?<player>\\.?[A-Za-z0-9_]{1,16})\\.?$";
+    /** Deutsche Server (z. B. Hugo SMP): "nebix134 hat dir $ 1 gezahlt", auch "$1", "1$" und "1.000". */
+    public static final String GERMAN_PAYMENT = "^(?<player>\\.?[A-Za-z0-9_]{1,16}) hat dir \\$? ?(?<amount>[0-9][0-9.,]*[KkMmBbTt]?) ?\\$? gezahlt[.!]?$";
     /** Donut SMP Auktionshaus: "You bought 1 Gilded Blackstone for $8.1M". */
     public static final String DONUT_PURCHASE = "^You bought (?<count>[0-9]+) (?<item>.+?) for \\$(?<amount>[0-9][0-9.,]*[KkMmBbTt]?)\\.?$";
 
@@ -43,7 +45,7 @@ public final class ChatParser {
     }
 
     public static List<String> defaultPaymentPatterns() {
-        return List.of(DONUT_PAYMENT, ESSENTIALS_PAYMENT);
+        return List.of(DONUT_PAYMENT, ESSENTIALS_PAYMENT, GERMAN_PAYMENT);
     }
 
     public static List<String> defaultPurchasePatterns() {
@@ -123,7 +125,7 @@ public final class ChatParser {
         }
         String s = message.replaceAll("§.", "");
         s = s.replaceAll("[\\u200B-\\u200D\\uFEFF]", "");
-        s = s.replace('\u00A0', ' ');
+        s = s.replace('\u00A0', ' ').replace('\u202F', ' ').replace('\u2007', ' ');
         return s.trim().replaceAll("\\s+", " ");
     }
 }

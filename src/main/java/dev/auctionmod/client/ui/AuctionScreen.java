@@ -1254,6 +1254,6 @@ public final class AuctionScreen extends Screen {
         }
         g.drawString(font, Theme.bold("Chat-Erkennung testen", Theme.TEXT), cx, sy + 24, -1, false);
         g.drawString(font, testResult, cx, sy + 62, -1, false);
-        g.drawString(font, Theme.text(cfg().paymentPatterns.size() + " Zahlungsmuster aktiv (Donut, EssentialsX)", Theme.FAINT), cx, sy + 74, -1, false);
+        g.drawString(font, Theme.text(cfg().paymentPatterns.size() + " Zahlungsmuster aktiv (Donut, EssentialsX, Deutsch)", Theme.FAINT), cx, sy + 74, -1, false);
     }
 }
