@@ -36,7 +36,7 @@ public final class AuctionScreen extends Screen {
     private enum Tab {
         AUCTIONS("Auktionen", "◈"),
         NEW("Neue Auktion", "+"),
-        DISGUISE("Blockoptik", "◧"),
+        DISGUISE("Hilfe", "◧"),
         SETTINGS("Einstellungen", "⚙");
 
         final String label;
