@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "id": "auctionmod",
+  "version": "${version}",
+  "name": "Auction Mod",
+  "description": "Client-seitige Stream-Auktionen: Zahlungen im Chat werden als Gebote erkannt und in der Welt angezeigt.",
+  "authors": ["toughguydev"],
+  "license": "All-Rights-Reserved",
+  "icon": "assets/auctionmod/icon.png",
+  "environment": "client",
+  "entrypoints": {
+    "client": ["dev.auctionmod.client.AuctionModClient"]
+  },
+  "mixins": ["auctionmod.mixins.json"],
+  "accessWidener": "auctionmod.accesswidener",
+  "depends": {
+    "fabricloader": ">=0.17.0",
+    "minecraft": "~1.21.11",
+    "java": ">=21",
+    "fabric-api": "*"
+  }
+}
